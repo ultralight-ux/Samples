@@ -324,17 +324,13 @@ void UI::SetURL(const String& url) {
 
 ///
 /// Adapt the chrome to the platform's window controls. On macOS the native traffic lights
-/// overlay the tab row: position them and tell the page how much space to leave. Elsewhere
-/// the page shows its own caption buttons, registered as native hit-test regions so the OS
-/// performs the window actions (hover still reaches the page for styling).
+/// overlay the tab row: tell the page how much space to leave. Elsewhere the page shows its
+/// own caption buttons, registered as native hit-test regions so the OS performs the window
+/// actions (hover still reaches the page for styling).
 ///
 void UI::ApplyPlatformChrome() {
   has_native_controls_ = !window_->window_control_bounds().IsEmpty();
   if (has_native_controls_) {
-    // Match the platform's native leading inset; the y value lines the visible button
-    // glyphs up with the tab labels, which sit low in the tab row (and the buttons'
-    // AppKit frames extend past their glyphs, so the two offsets are tuned together).
-    window_->SetWindowControlInset(20, 16);
     Rect controls = window_->window_control_bounds();
     root_.classList.add("native-controls");
     root_.style.setProperty("--controls-clearance",
