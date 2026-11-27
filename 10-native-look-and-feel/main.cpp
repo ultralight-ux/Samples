@@ -174,19 +174,14 @@ public:
 
   ///
   /// Adapt the chrome to the platform's window controls. On macOS the native traffic
-  /// lights overlay our content: we position them inside our title bar and tell the page
-  /// how much space to leave them. Everywhere else the page shows its own caption
-  /// buttons, and we register their footprints as native hit-test regions so the OS
-  /// treats them as real window buttons (hover still reaches the page for styling).
+  /// lights overlay our content: we tell the page how much space to leave them.
+  /// Everywhere else the page shows its own caption buttons, and we register their
+  /// footprints as native hit-test regions so the OS treats them as real window buttons
+  /// (hover still reaches the page for styling).
   ///
   void ApplyPlatformChrome() {
     has_native_controls_ = !window_->window_control_bounds().IsEmpty();
     if (has_native_controls_) {
-      // The platform's leading inset; the y value centers the visible button glyphs in
-      // our 46px title bar (their AppKit frames extend past the glyphs, so a frame-top
-      // inset of half the leftover bar height would sit them low). The page is told how
-      // much space to leave them.
-      window_->SetWindowControlInset(20, 14.5);
       Rect controls = window_->window_control_bounds();
       chrome_root_.classList.add("native-controls");
       chrome_root_.style.setProperty("--controls-clearance",
