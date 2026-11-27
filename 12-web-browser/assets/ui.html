@@ -8,6 +8,9 @@
          The chrome strip sits on the window's backdrop material, so there is no opaque
          ground here: the body stays transparent and every surface is a translucent tint.
          This page runs no script; native code drives it through the DOM API. */
+      /* The macOS traffic lights center in a band this tall (the tab row). */
+      html { -ul-titlebar-height: 40px; }
+
       :root {
         --panel: rgba(255, 255, 255, 0.62);
         --panel-2: rgba(255, 255, 255, 0.45);
