@@ -21,7 +21,9 @@ using namespace ultralight;
 ///  - WindowFlags::CustomChrome removes the system title bar but keeps every native frame
 ///    behavior: the shadow and rounded corners, the resize edges, snap gestures, and the
 ///    system window menu. Our page draws the title bar and declares its draggable area
-///    with the `app-region` CSS property, so the chrome needs almost no native code.
+///    with the `app-region` CSS property. The window keeps its default buttons (the
+///    traffic lights on macOS, buttons the library draws elsewhere) over the title bar,
+///    so the chrome needs almost no native code.
 ///  - Window::SetBackdrop() renders a native backdrop material behind our content: the
 ///    same blurred, theme-aware surface the OS draws for its own windows. The material
 ///    shows wherever the page is transparent, and where no live material is available the
@@ -57,9 +59,6 @@ class MyApp : public WindowListener {
   ///
   dom::Element chrome_root_;
   dom::Element menu_root_;
-
-  bool has_native_controls_ = false;
-  bool chrome_applied_ = false;
 
   ///
   /// Toggle bookkeeping for the menu button: a press on the button while the menu is
@@ -119,8 +118,7 @@ public:
     menu_panel_ = menu_->AddPanel({}, menu_config);
 
     ///
-    /// Wire the chrome page. The caption buttons drive the same methods the system
-    /// buttons would, and the menu button measures itself so the popup opens right
+    /// Wire the chrome page. The menu button measures itself so the popup opens right
     /// underneath it.
     ///
     chrome_listeners_.On("#menu-button", "mousedown", [this] {
@@ -128,11 +126,6 @@ public:
     });
     chrome_listeners_.On("#menu-button", "click",
                          [this](dom::Element button) { OpenMenu(button); });
-    chrome_listeners_.On("#minimize", "click", [this] { window_->Minimize(); });
-    chrome_listeners_.On("#maximize", "click", [this] {
-      window_->is_maximized() ? window_->Restore() : window_->Maximize();
-    });
-    chrome_listeners_.On("#close", "click", [this] { window_->Close(); });
     chrome_listeners_.On("#dialog-button", "click", [] {
       ShowMessageBox("Native Look and Feel",
                      "This is the platform's own message box, opened with "
@@ -179,40 +172,26 @@ public:
   }
 
   ///
-  /// Adapt the chrome to the platform's window controls. On macOS the native traffic
-  /// lights overlay our content: we tell the page how much space to leave them.
-  /// Everywhere else the page shows its own caption buttons, and we register their
-  /// footprints as native hit-test regions so the OS treats them as real window buttons
-  /// (hover still reaches the page for styling).
+  /// Leave room for the window's default buttons. They overlay the title bar at one end
+  /// (the start on macOS, the end on Windows and Linux), so we read their area and tell
+  /// the page how much space to keep clear at each end. The side comes from the area
+  /// itself, never from the platform. The area is empty until the buttons are first laid
+  /// out, so we read it again when the window shows and whenever it resizes.
   ///
   void ApplyPlatformChrome() {
-    has_native_controls_ = !window_->window_control_bounds().IsEmpty();
-    if (has_native_controls_) {
-      Rect controls = window_->window_control_bounds();
-      chrome_root_.classList.add("native-controls");
-      chrome_root_.style.setProperty("--controls-clearance",
-                                     std::to_string((int)controls.right + 12) + "px");
-      window_->SetHitTestRegions(nullptr, 0);
-    } else {
-      chrome_root_.classList.add("app-controls");
-      UpdateHitTestRegions();
-    }
-    chrome_applied_ = true;
-  }
-
-  ///
-  /// The caption-button band hugs the window's top-right corner, so its regions must be
-  /// re-declared whenever the width changes. The draggable strip needs no region at all:
-  /// the page declares it with `app-region: drag`.
-  ///
-  void UpdateHitTestRegions() {
+    if (!chrome_root_)
+      return;
+    Rect controls = window_->window_control_bounds();
     double width = window_->width();
-    HitTestRegion regions[] = {
-      { HitRegionRole::Minimize, Rect::FromXYWH((float)width - 138, 0, 46, 46) },
-      { HitRegionRole::Maximize, Rect::FromXYWH((float)width - 92, 0, 46, 46) },
-      { HitRegionRole::Close,    Rect::FromXYWH((float)width - 46, 0, 46, 46) },
-    };
-    window_->SetHitTestRegions(regions, 3);
+    double start = 0, end = 0;
+    if (!controls.IsEmpty()) {
+      if (controls.left + controls.right < width)
+        start = controls.right;
+      else
+        end = width - controls.left;
+    }
+    chrome_root_.style.setProperty("--controls-start", std::to_string((int)start) + "px");
+    chrome_root_.style.setProperty("--controls-end", std::to_string((int)end) + "px");
   }
 
   ///
@@ -255,15 +234,6 @@ public:
   }
 
   ///
-  /// Restyle the chrome as the window's state changes: CSS keys off the classes we set
-  /// on the page's root element.
-  ///
-  virtual void OnWindowStateChanged(ultralight::Window* window, WindowState state) override {
-    if (window == window_.get())
-      chrome_root_.classList.toggle("is-maximized", state == WindowState::Maximized);
-  }
-
-  ///
   /// Inherited from WindowListener, called when the library auto-dismisses the menu
   /// (a press outside it, Esc, the window moving). Recorded for the toggle above.
   ///
@@ -277,14 +247,14 @@ public:
       chrome_root_.classList.toggle("is-inactive", !active);
   }
 
-  ///
-  /// Resizes before the chrome page is ready must not register regions: the platform
-  /// decision has not been made yet, and stale Windows-style button regions on macOS
-  /// would swallow clicks at the window's top-right corner.
-  ///
+  virtual void OnShow(ultralight::Window* window) override {
+    if (window == window_.get())
+      ApplyPlatformChrome();
+  }
+
   virtual void OnResize(ultralight::Window* window, double width, double height) override {
-    if (window == window_.get() && chrome_applied_ && !has_native_controls_)
-      UpdateHitTestRegions();
+    if (window == window_.get())
+      ApplyPlatformChrome();
   }
 
   ///

@@ -8,7 +8,7 @@
          The window renders a native backdrop material behind this page, so there is no
          opaque ground here: the body stays transparent and every surface is a translucent
          tint the material shows through. */
-      /* The macOS traffic lights center in a band this tall (the title bar). */
+      /* The window's default buttons center in a band this tall (the title bar). */
       html { -ul-titlebar-height: 46px; }
 
       :root {
@@ -68,10 +68,15 @@
         transition: opacity 160ms ease-out;
       }
 
-      /* Native code measures the macOS traffic lights and sets --controls-clearance so
-         our chrome lays out around them; elsewhere the clearance stays zero. */
-      .titlebar .clearance {
-        width: var(--controls-clearance, 14px);
+      /* Native code measures the window's default buttons and sets --controls-start or
+         --controls-end (the end they sit at), so our chrome lays out around them. */
+      .titlebar .clearance-start {
+        width: calc(var(--controls-start, 0px) + 14px);
+        flex-shrink: 0;
+      }
+
+      .titlebar .clearance-end {
+        width: var(--controls-end, 0px);
         flex-shrink: 0;
       }
 
@@ -104,37 +109,6 @@
       .menu-pill:hover { background: var(--sel); border-color: var(--accent); }
 
       .menu-pill svg { display: block; }
-
-      /* App-drawn caption buttons (hidden on macOS, where the native traffic lights
-         remain). Their footprints are registered as native hit-test regions, so the OS
-         performs the actions; hover still reaches the page for styling. */
-      .window-buttons {
-        display: flex;
-        align-self: stretch;
-        app-region: no-drag;
-      }
-
-      .native-controls .window-buttons { display: none; }
-
-      .win-btn {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 46px;
-        color: var(--muted);
-        transition: background-color 120ms ease-out, color 120ms ease-out;
-      }
-
-      .win-btn:hover { background: var(--sel); color: var(--text); }
-      .win-btn.close:hover { background: var(--bad); color: #ffffff; }
-
-      .win-btn svg { display: block; }
-
-      /* The maximize button swaps its glyph while the window is maximized; native code
-         toggles the class from WindowListener::OnWindowStateChanged. */
-      .win-btn .restore { display: none; }
-      .is-maximized .win-btn .maximize { display: none; }
-      .is-maximized .win-btn .restore { display: block; }
 
       main {
         flex: 1;
@@ -203,7 +177,7 @@
   </head>
   <body>
     <div class="titlebar">
-      <div class="clearance"></div>
+      <div class="clearance-start"></div>
       <div class="app-title">Native Look and Feel</div>
       <div class="spacer"></div>
       <div class="menu-pill" id="menu-button">
@@ -212,27 +186,7 @@
           <path d="M1 1 L4 4 L7 1" fill="none" stroke="currentColor" stroke-width="1.4"/>
         </svg>
       </div>
-      <div class="window-buttons">
-        <div class="win-btn" id="minimize">
-          <svg width="10" height="10" viewBox="0 0 10 10">
-            <path d="M0 5 H10" stroke="currentColor" stroke-width="1"/>
-          </svg>
-        </div>
-        <div class="win-btn" id="maximize">
-          <svg class="maximize" width="10" height="10" viewBox="0 0 10 10">
-            <rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="currentColor"/>
-          </svg>
-          <svg class="restore" width="10" height="10" viewBox="0 0 10 10">
-            <path d="M2.5 2.5 V0.5 H9.5 V7.5 H7.5" fill="none" stroke="currentColor"/>
-            <rect x="0.5" y="2.5" width="7" height="7" fill="none" stroke="currentColor"/>
-          </svg>
-        </div>
-        <div class="win-btn close" id="close">
-          <svg width="10" height="10" viewBox="0 0 10 10">
-            <path d="M0 0 L10 10 M10 0 L0 10" stroke="currentColor" stroke-width="1.1"/>
-          </svg>
-        </div>
-      </div>
+      <div class="clearance-end"></div>
     </div>
 
     <main>

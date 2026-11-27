@@ -8,7 +8,7 @@
          The chrome strip sits on the window's backdrop material, so there is no opaque
          ground here: the body stays transparent and every surface is a translucent tint.
          This page runs no script; native code drives it through the DOM API. */
-      /* The macOS traffic lights center in a band this tall (the tab row). */
+      /* The window's default buttons center in a band this tall (the tab row). */
       html { -ul-titlebar-height: 40px; }
 
       :root {
@@ -65,10 +65,15 @@
 
       .is-inactive .tabrow, .is-inactive .toolbar { opacity: 0.55; }
 
-      /* Native code measures the macOS traffic lights and sets --controls-clearance so
-         the tab row lays out around them; elsewhere the clearance stays zero. */
-      .clearance {
-        width: var(--controls-clearance, 0px);
+      /* Native code measures the window's default buttons and sets --controls-start or
+         --controls-end (the end they sit at), so the tab row lays out around them. */
+      .clearance-start {
+        width: var(--controls-start, 0px);
+        flex-shrink: 0;
+      }
+
+      .clearance-end {
+        width: var(--controls-end, 0px);
         flex-shrink: 0;
       }
 
@@ -172,36 +177,6 @@
 
       .tabrow .spacer { flex: 1; }
 
-      /* App-drawn caption buttons (hidden on macOS, where the native traffic lights
-         remain). Their footprints are registered as native hit-test regions, so the OS
-         performs the window actions; hover still reaches the page for styling. */
-      .window-buttons {
-        display: flex;
-        align-self: flex-start;
-        app-region: no-drag;
-      }
-
-      .native-controls .window-buttons { display: none; }
-
-      .win-btn {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 46px;
-        height: 40px;
-        color: var(--muted);
-        transition: background-color 120ms ease-out, color 120ms ease-out;
-      }
-
-      .win-btn:hover { background: var(--sel); color: var(--text); }
-      .win-btn.close:hover { background: var(--bad); color: #ffffff; }
-
-      .win-btn svg { display: block; }
-
-      .win-btn .restore { display: none; }
-      .is-maximized .win-btn .maximize { display: none; }
-      .is-maximized .win-btn .restore { display: block; }
-
       .toolbar {
         display: flex;
         align-items: center;
@@ -264,31 +239,11 @@
   </head>
   <body>
     <div class="tabrow">
-      <div class="clearance"></div>
+      <div class="clearance-start"></div>
       <div id="tabs"></div>
       <div id="new-tab">+</div>
       <div class="spacer"></div>
-      <div class="window-buttons">
-        <div class="win-btn" id="win-min">
-          <svg width="10" height="10" viewBox="0 0 10 10">
-            <path d="M0 5 H10" stroke="currentColor" stroke-width="1"/>
-          </svg>
-        </div>
-        <div class="win-btn" id="win-max">
-          <svg class="maximize" width="10" height="10" viewBox="0 0 10 10">
-            <rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="currentColor"/>
-          </svg>
-          <svg class="restore" width="10" height="10" viewBox="0 0 10 10">
-            <path d="M2.5 2.5 V0.5 H9.5 V7.5 H7.5" fill="none" stroke="currentColor"/>
-            <rect x="0.5" y="2.5" width="7" height="7" fill="none" stroke="currentColor"/>
-          </svg>
-        </div>
-        <div class="win-btn close" id="win-close">
-          <svg width="10" height="10" viewBox="0 0 10 10">
-            <path d="M0 0 L10 10 M10 0 L0 10" stroke="currentColor" stroke-width="1.1"/>
-          </svg>
-        </div>
-      </div>
+      <div class="clearance-end"></div>
     </div>
 
     <div class="toolbar">

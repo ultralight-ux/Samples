@@ -23,8 +23,8 @@ class UI : public WindowListener {
 
   // Inherited from WindowListener
   virtual void OnClose(ultralight::Window* window) override;
+  virtual void OnShow(ultralight::Window* window) override;
   virtual void OnResize(ultralight::Window* window, double width, double height) override;
-  virtual void OnWindowStateChanged(ultralight::Window* window, WindowState state) override;
   virtual void OnActivationChanged(ultralight::Window* window, bool active) override;
 
   RefPtr<Window> window() { return window_; }
@@ -61,10 +61,8 @@ class UI : public WindowListener {
   void SetCanGoForward(bool can_go_forward);
   void SetURL(const String& url);
 
-  // Platform chrome: traffic-light clearance on macOS, app-drawn caption buttons with
-  // native hit-test regions everywhere else.
+  // Clearance for the window's default buttons at whichever end they sit.
   void ApplyPlatformChrome();
-  void UpdateHitTestRegions();
 
   Tab* active_tab() {
     auto it = tabs_.find(active_tab_id_);
@@ -101,8 +99,6 @@ class UI : public WindowListener {
 
   bool address_focused_ = false;
   bool select_address_on_mouseup_ = false;
-  bool has_native_controls_ = false;
-  bool chrome_applied_ = false;
 
   friend class Tab;
 };

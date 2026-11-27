@@ -108,22 +108,12 @@ void UI::OnClose(ultralight::Window* window) {
   App::instance()->Quit();
 }
 
-///
-/// Resizes before the chrome page is ready must not register regions: the platform
-/// decision has not been made yet, and stale Windows-style button regions on macOS would
-/// swallow clicks at the window's top-right corner.
-///
-void UI::OnResize(ultralight::Window* window, double width, double height) {
-  if (chrome_applied_ && !has_native_controls_)
-    UpdateHitTestRegions();
+void UI::OnShow(ultralight::Window* window) {
+  ApplyPlatformChrome();
 }
 
-///
-/// Restyle the chrome as the window's state changes: CSS keys off classes on the chrome
-/// page's root element.
-///
-void UI::OnWindowStateChanged(ultralight::Window* window, WindowState state) {
-  root_.classList.toggle("is-maximized", state == WindowState::Maximized);
+void UI::OnResize(ultralight::Window* window, double width, double height) {
+  ApplyPlatformChrome();
 }
 
 void UI::OnActivationChanged(ultralight::Window* window, bool active) {
@@ -323,32 +313,24 @@ void UI::SetURL(const String& url) {
 }
 
 ///
-/// Adapt the chrome to the platform's window controls. On macOS the native traffic lights
-/// overlay the tab row: tell the page how much space to leave. Elsewhere the page shows its
-/// own caption buttons, registered as native hit-test regions so the OS performs the window
-/// actions (hover still reaches the page for styling).
+/// Leave room for the window's default buttons. They overlay the tab row at one end (the
+/// start on macOS, the end on Windows and Linux), so read their area and tell the page how
+/// much space to keep clear at each end. The side comes from the area itself, never from
+/// the platform. The area is empty until the buttons are first laid out, so it is read
+/// again when the window shows and whenever it resizes.
 ///
 void UI::ApplyPlatformChrome() {
-  has_native_controls_ = !window_->window_control_bounds().IsEmpty();
-  if (has_native_controls_) {
-    Rect controls = window_->window_control_bounds();
-    root_.classList.add("native-controls");
-    root_.style.setProperty("--controls-clearance",
-                            std::to_string((int)controls.right + 10) + "px");
-    window_->SetHitTestRegions(nullptr, 0);
-  } else {
-    root_.classList.add("app-controls");
-    UpdateHitTestRegions();
-  }
-  chrome_applied_ = true;
-}
-
-void UI::UpdateHitTestRegions() {
+  if (!root_)
+    return;
+  Rect controls = window_->window_control_bounds();
   double width = window_->width();
-  HitTestRegion regions[] = {
-    { HitRegionRole::Minimize, Rect::FromXYWH((float)width - 138, 0, 46, 40) },
-    { HitRegionRole::Maximize, Rect::FromXYWH((float)width - 92, 0, 46, 40) },
-    { HitRegionRole::Close,    Rect::FromXYWH((float)width - 46, 0, 46, 40) },
-  };
-  window_->SetHitTestRegions(regions, 3);
+  double start = 0, end = 0;
+  if (!controls.IsEmpty()) {
+    if (controls.left + controls.right < width)
+      start = controls.right;
+    else
+      end = width - controls.left;
+  }
+  root_.style.setProperty("--controls-start", std::to_string((int)start) + "px");
+  root_.style.setProperty("--controls-end", std::to_string((int)end) + "px");
 }
