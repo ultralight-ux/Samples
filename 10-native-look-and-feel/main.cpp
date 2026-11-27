@@ -5,6 +5,8 @@
 
 #include <chrono>
 #include <string>
+#include <cstdio>
+#include <cstdlib>
 
 using namespace ultralight;
 
@@ -72,6 +74,10 @@ public:
     /// Create our main App instance.
     ///
     app_ = App::Create();
+    if (!app_) {
+      std::fprintf(stderr, "App::Create failed: no window system is available.\n");
+      std::exit(EXIT_FAILURE);
+    }
 
     ///
     /// Create the window with custom chrome. It stays a normal framed window underneath,

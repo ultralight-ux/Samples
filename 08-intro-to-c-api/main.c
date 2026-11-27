@@ -1,4 +1,6 @@
 #include <AppCore/CAPI.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 ///
 ///  Welcome to Sample 8!
@@ -51,6 +53,10 @@ void Init() {
   /// Create our App
   ///
   app = ulCreateApp(settings, config);
+  if (!app) {
+    fprintf(stderr, "ulCreateApp failed: no window system is available.\n");
+    exit(EXIT_FAILURE);
+  }
 
   ///
   /// Register a callback to handle app update logic.
