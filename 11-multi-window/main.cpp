@@ -4,6 +4,8 @@
 
 #include <memory>
 #include <string>
+#include <cstdio>
+#include <cstdlib>
 
 using namespace ultralight;
 
@@ -108,6 +110,10 @@ public:
     /// and is required to create any windows.
     ///
     app_ = App::Create();
+    if (!app_) {
+      std::fprintf(stderr, "App::Create failed: no window system is available.\n");
+      std::exit(EXIT_FAILURE);
+    }
 
     editor_window_.reset(new EditorWindow("Ultralight Sample 11 - HTML Editor",
                                           "file:///editor.html", 50, 50, 600, 700));

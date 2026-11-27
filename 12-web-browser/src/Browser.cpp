@@ -1,9 +1,15 @@
 #include "Browser.h"
+#include <cstdio>
+#include <cstdlib>
 
 Browser::Browser()  {
   Settings settings;
   Config config;
   app_ = App::Create(settings, config);
+  if (!app_) {
+    std::fprintf(stderr, "App::Create failed: no window system is available.\n");
+    std::exit(EXIT_FAILURE);
+  }
 
   ///
   /// The browser draws its own chrome: WindowFlags::CustomChrome removes the system title

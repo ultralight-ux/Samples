@@ -2,6 +2,8 @@
 #include <AppCore/Monitor.h>
 #include <AppCore/Window.h>
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
 
 using namespace ultralight;
 
@@ -35,6 +37,10 @@ class MyApp : public WindowListener {
 public:
   MyApp() {
     app_ = App::Create();
+    if (!app_) {
+      std::fprintf(stderr, "App::Create failed: no window system is available.\n");
+      std::exit(EXIT_FAILURE);
+    }
 
     ///
     /// Size the window for 16:9 content: 1600 by 900 logical pixels, scaled down to fit within

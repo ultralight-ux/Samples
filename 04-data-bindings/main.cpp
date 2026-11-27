@@ -7,6 +7,8 @@
 #include <cmath>
 #include <string>
 #include <thread>
+#include <cstdio>
+#include <cstdlib>
 
 namespace dd = ultralight::dom::data;
 using namespace ultralight;
@@ -131,6 +133,10 @@ public:
     /// Create our main App instance.
     ///
     app_ = App::Create();
+    if (!app_) {
+      std::fprintf(stderr, "App::Create failed: no window system is available.\n");
+      std::exit(EXIT_FAILURE);
+    }
 
     ///
     /// Create our Window, hidden until its page is ready (see ShowWhenReady() below).
