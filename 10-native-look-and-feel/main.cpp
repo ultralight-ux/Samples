@@ -23,7 +23,9 @@ using namespace ultralight;
 ///    system window menu. Our page draws the title bar and declares its draggable area
 ///    with the `app-region` CSS property. The window keeps its default buttons (the
 ///    traffic lights on macOS, buttons the library draws elsewhere) over the title bar,
-///    so the chrome needs almost no native code.
+///    and the page lays out around them and dims itself when the window is inactive in
+///    CSS alone (`env(titlebar-area-*)` and `:window-inactive`), so the chrome needs no
+///    native code of its own.
 ///  - Window::SetBackdrop() renders a native backdrop material behind our content: the
 ///    same blurred, theme-aware surface the OS draws for its own windows. The material
 ///    shows wherever the page is transparent, and where no live material is available the
@@ -54,10 +56,9 @@ class MyApp : public WindowListener {
   dom::Triggers menu_listeners_;
 
   ///
-  /// Held page handles: the root elements receive window-state classes and the current
-  /// theme choice, and CSS does the rest.
+  /// The menu page's root element receives the current theme choice, and CSS does the
+  /// rest.
   ///
-  dom::Element chrome_root_;
   dom::Element menu_root_;
 
   ///
@@ -131,10 +132,6 @@ public:
                      "This is the platform's own message box, opened with "
                      "ShowMessageBox(). Everything else you see is HTML.");
     });
-    chrome_listeners_.OnDOMReady([this](dom::Document doc) {
-      chrome_root_ = doc.documentElement();
-      ApplyPlatformChrome();
-    });
     if (chrome_listeners_.AttachTo(panel_->view().get()))
       panel_->view()->LoadURL("file:///chrome.html");
 
@@ -169,29 +166,6 @@ public:
   virtual ~MyApp() {
     chrome_listeners_.DetachFrom(panel_->view().get());
     menu_listeners_.DetachFrom(menu_panel_->view().get());
-  }
-
-  ///
-  /// Leave room for the window's default buttons. They overlay the title bar at one end
-  /// (the start on macOS, the end on Windows and Linux), so we read their area and tell
-  /// the page how much space to keep clear at each end. The side comes from the area
-  /// itself, never from the platform. The area is empty until the buttons are first laid
-  /// out, so we read it again when the window shows and whenever it resizes.
-  ///
-  void ApplyPlatformChrome() {
-    if (!chrome_root_)
-      return;
-    Rect controls = window_->window_control_bounds();
-    double width = window_->width();
-    double start = 0, end = 0;
-    if (!controls.IsEmpty()) {
-      if (controls.left + controls.right < width)
-        start = controls.right;
-      else
-        end = width - controls.left;
-    }
-    chrome_root_.style.setProperty("--controls-start", std::to_string((int)start) + "px");
-    chrome_root_.style.setProperty("--controls-end", std::to_string((int)end) + "px");
   }
 
   ///
@@ -240,21 +214,6 @@ public:
   virtual void OnDismiss(ultralight::Window* window) override {
     if (window == menu_.get())
       menu_dismissed_at_ = std::chrono::steady_clock::now();
-  }
-
-  virtual void OnActivationChanged(ultralight::Window* window, bool active) override {
-    if (window == window_.get())
-      chrome_root_.classList.toggle("is-inactive", !active);
-  }
-
-  virtual void OnShow(ultralight::Window* window) override {
-    if (window == window_.get())
-      ApplyPlatformChrome();
-  }
-
-  virtual void OnResize(ultralight::Window* window, double width, double height) override {
-    if (window == window_.get())
-      ApplyPlatformChrome();
   }
 
   ///
