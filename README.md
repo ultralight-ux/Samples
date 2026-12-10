@@ -50,6 +50,6 @@ Larger desktop-application patterns built on AppCore.
 
 | Sample | What it teaches |
 | --- | --- |
-| `10-native-look-and-feel` | A frameless window with HTML chrome: a custom title bar around the default window buttons, a native backdrop material, a popup menu, and OS light/dark theming. |
+| `10-native-look-and-feel` | A frameless window with HTML chrome: a custom title bar around the default window buttons, a native backdrop material, a native popup menu, and OS light/dark theming. |
 | `11-multi-window` | Spawning and coordinating multiple application windows. |
 | `12-web-browser` | A multi-tab web browser with a built-in inspector. |

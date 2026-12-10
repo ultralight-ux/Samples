@@ -1,10 +1,9 @@
 #include <AppCore/App.h>
 #include <AppCore/Window.h>
 #include <AppCore/Dialogs.h>
+#include <AppCore/Menu.h>
 #include <Ultralight/DOM.h>
 
-#include <chrono>
-#include <string>
 #include <cstdio>
 #include <cstdlib>
 
@@ -30,44 +29,31 @@ using namespace ultralight;
 ///    same blurred, theme-aware surface the OS draws for its own windows. The material
 ///    shows wherever the page is transparent, and where no live material is available the
 ///    library falls back to a solid theme-derived fill, so this code is safe everywhere.
-///  - Window::CreatePopup() gives us a real OS window for the appearance menu: it can
-///    extend beyond our bounds, never steals focus, and auto-dismisses like a native menu.
+///  - Window::ShowMenu() opens the Appearance menu as the platform's own popup menu
+///    (Windows and macOS; the library draws it elsewhere). Its items run commands, the
+///    same commands a menu bar or a keyboard shortcut would run.
 ///  - ShowMessageBox() opens the platform's own modal message box.
 ///
 /// The pages adapt to the OS light/dark theme through the `prefers-color-scheme` media
 /// query, and the menu can pin a theme instead: we pin the material (BackdropOptions) and
 /// the page (View::set_preferred_color_scheme) together so they always agree.
 ///
-/// The chrome pages run no script of their own; dom::Triggers wires their buttons to the
+/// The chrome page runs no script of their own; dom::Triggers wires its buttons to the
 /// native methods below.
 ///
 
-static constexpr double kMenuWidth = 240;
-static constexpr double kMenuHeight = 182;
+///
+/// The commands the Appearance menu runs. "colorScheme" takes the scheme name as its
+/// value; "about" overrides the label of the built-in About command; "quit" is built in.
+///
+UL_DECLARE_COMMANDS({ "colorScheme", "Color Scheme" },
+                    { "about", "About This Sample" });
 
 class MyApp : public WindowListener {
   RefPtr<App> app_;
   RefPtr<Window> window_;
   RefPtr<Panel> panel_;
-  RefPtr<Window> menu_;
-  RefPtr<Panel> menu_panel_;
-
   dom::Triggers chrome_listeners_;
-  dom::Triggers menu_listeners_;
-
-  ///
-  /// The menu page's root element receives the current theme choice, and CSS does the
-  /// rest.
-  ///
-  dom::Element menu_root_;
-
-  ///
-  /// Toggle bookkeeping for the menu button: a press on the button while the menu is
-  /// open auto-dismisses the menu before the button's click handler runs, so the two
-  /// timestamps below let that click be recognized as the toggle's close half.
-  ///
-  std::chrono::steady_clock::time_point menu_dismissed_at_ {};
-  std::chrono::steady_clock::time_point menu_button_pressed_at_ {};
 public:
   MyApp() {
     ///
@@ -106,25 +92,22 @@ public:
     panel_ = window_->AddPanel({}, config);
 
     ///
-    /// The appearance menu: a pooled popup, created hidden once and re-shown on demand.
-    /// Popups default to Dismiss::Auto, so the library hides it exactly the way the OS
-    /// dismisses a native menu (a press outside it, Esc, the owner moving).
+    /// Bind the menu's commands to this window.
     ///
-    menu_ = Window::CreatePopup(window_, 0, 0, kMenuWidth, kMenuHeight, WindowFlags::Hidden);
-    menu_->set_listener(this);
-    menu_->SetBackdrop(BackdropMaterial::Popup);
-
-    ViewConfig menu_config = menu_->default_view_config();
-    menu_config.is_transparent = true;
-    menu_panel_ = menu_->AddPanel({}, menu_config);
+    window_->commands()->Bind("colorScheme", [this](const CommandContext& context) {
+      SetScheme(context.value().string_value());
+    });
+    window_->commands()->Bind("about", [] {
+      ShowMessageBox("About This Sample",
+                     "A frameless window with HTML chrome over a native backdrop "
+                     "material. Drag the title bar, double-click it, snap the window, "
+                     "and switch themes from the Appearance menu.");
+    });
 
     ///
-    /// Wire the chrome page. The menu button measures itself so the popup opens right
+    /// Wire the chrome page. The menu button measures itself so the menu opens right
     /// underneath it.
     ///
-    chrome_listeners_.On("#menu-button", "mousedown", [this] {
-      menu_button_pressed_at_ = std::chrono::steady_clock::now();
-    });
     chrome_listeners_.On("#menu-button", "click",
                          [this](dom::Element button) { OpenMenu(button); });
     chrome_listeners_.On("#dialog-button", "click", [] {
@@ -136,27 +119,6 @@ public:
       panel_->view()->LoadURL("file:///chrome.html");
 
     ///
-    /// Wire the menu page: three theme choices, the about box, and quit.
-    ///
-    menu_listeners_.On("[data-scheme]", "click", [this](dom::Element item) {
-      SetScheme(std::string(item.dataset["scheme"]));
-    });
-    menu_listeners_.On("#about", "click", [this] {
-      menu_->Hide();
-      ShowMessageBox("About This Sample",
-                     "A frameless window with HTML chrome over a native backdrop "
-                     "material. Drag the title bar, double-click it, snap the window, "
-                     "and switch themes from this menu.");
-    });
-    menu_listeners_.On("#quit", "click", [this] { app_->Quit(); });
-    menu_listeners_.OnDOMReady([this](dom::Document doc) {
-      menu_root_ = doc.documentElement();
-      menu_root_.dataset["scheme"] = "auto";
-    });
-    if (menu_listeners_.AttachTo(menu_panel_->view().get()))
-      menu_panel_->view()->LoadURL("file:///menu.html");
-
-    ///
     /// Show the window once the chrome page has loaded and settled, so the first frame on
     /// screen is the finished chrome over the material instead of an empty frame.
     ///
@@ -165,32 +127,29 @@ public:
 
   virtual ~MyApp() {
     chrome_listeners_.DetachFrom(panel_->view().get());
-    menu_listeners_.DetachFrom(menu_panel_->view().get());
   }
 
   ///
-  /// Open the appearance menu right under its button. Popup coordinates are relative to
-  /// the owner's content area, which is exactly what getBoundingClientRect() measures, so
-  /// no conversion is needed.
+  /// Open the Appearance menu under its button. The anchor is in window content
+  /// coordinates, which is what getBoundingClientRect() measures, so no conversion is
+  /// needed. The call returns at once; the menu opens from the app's run loop.
   ///
   void OpenMenu(dom::Element button) {
-    // If this same press already auto-dismissed the open menu, the click is the close
-    // half of a toggle: swallow it instead of reopening.
-    auto press_to_dismiss = menu_button_pressed_at_ - menu_dismissed_at_;
-    if (press_to_dismiss > std::chrono::milliseconds(-150)
-        && press_to_dismiss < std::chrono::milliseconds(150))
-      return;
-
-    dom::DOMRect rect = button.getBoundingClientRect();
-    menu_->MoveTo(rect.x + rect.width - kMenuWidth, rect.bottom() + 6);
-    menu_->Show();
+    dom::DOMRect r = button.getBoundingClientRect();
+    Rect anchor = { float(r.left()), float(r.top()), float(r.right()), float(r.bottom()) };
+    window_->ShowMenu({ Item("colorScheme", "light", "Light"),
+                        Item("colorScheme", "dark", "Dark"),
+                        Item("colorScheme", "auto", "Match System"),
+                        Separator(),
+                        Item("about"),
+                        Item("quit") }, anchor);
   }
 
   ///
-  /// Pin or unpin the theme. The material and the page each have their own theme
+  /// Force a theme, or follow the OS again. The material and the page each have their own theme
   /// control; setting both from one place keeps the glass and the content in agreement.
   ///
-  void SetScheme(const std::string& name) {
+  void SetScheme(const String& name) {
     ColorScheme scheme = name == "light" ? ColorScheme::Light
                        : name == "dark"  ? ColorScheme::Dark
                                          : ColorScheme::Auto;
@@ -199,30 +158,14 @@ public:
                                           : BackdropTheme::Auto;
 
     window_->SetBackdrop(BackdropMaterial::Window, { .theme = theme });
-    menu_->SetBackdrop(BackdropMaterial::Popup, { .theme = theme });
     panel_->view()->set_preferred_color_scheme(scheme);
-    menu_panel_->view()->set_preferred_color_scheme(scheme);
-
-    menu_root_.dataset["scheme"] = name.c_str();
-    menu_->Hide();
   }
 
   ///
-  /// Inherited from WindowListener, called when the library auto-dismisses the menu
-  /// (a press outside it, Esc, the window moving). Recorded for the toggle above.
-  ///
-  virtual void OnDismiss(ultralight::Window* window) override {
-    if (window == menu_.get())
-      menu_dismissed_at_ = std::chrono::steady_clock::now();
-  }
-
-  ///
-  /// Inherited from WindowListener, called when the Window is closed. The menu is owned
-  /// by the main window and dies with it, so only the main window's close quits.
+  /// Inherited from WindowListener, called when the Window is closed.
   ///
   virtual void OnClose(ultralight::Window* window) override {
-    if (window == window_.get())
-      app_->Quit();
+    app_->Quit();
   }
 
 
