@@ -20,7 +20,6 @@ set(ULTRALIGHT_LIBRARY_DIR "${SDK_ROOT}/bin"
                            "${SDK_ROOT}/lib")
 
 get_filename_component(INFO_PLIST_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Info.plist.in" REALPATH)
-get_filename_component(ENTITLEMENTS_PLIST_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Entitlements.plist" REALPATH)
 get_filename_component(APP_ICON_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake/app-icon.png" REALPATH)
 
 macro(add_console_app APP_NAME)
@@ -84,9 +83,6 @@ macro(add_app APP_NAME)
     set(INSTALL_PATH "${INSTALL_DIR}/${APP_NAME}")
 
     if (UL_PLATFORM MATCHES "macos")
-        # Include Entitlements.plist
-        set_source_files_properties(${ENTITLEMENTS_PLIST_PATH} PROPERTIES MACOSX_PACKAGE_LOCATION "Contents")
-
         # Enable High-DPI on macOS through our custom Info.plist template
         set_target_properties(${APP_NAME} PROPERTIES
             BUNDLE True
