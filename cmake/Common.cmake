@@ -6,6 +6,12 @@ endif ()
 
 set(SDK_ROOT "${UL_SDK_PATH}")
 
+# ultralight_add_app_icon(). The all-in-one build defines it before this file
+# runs: the SDK it would come from is not staged yet at configure time.
+if (NOT COMMAND ultralight_add_app_icon)
+    include("${SDK_ROOT}/lib/cmake/Ultralight/UltralightAppIcon.cmake")
+endif ()
+
 set(ULTRALIGHT_INCLUDE_DIR "${SDK_ROOT}/include")
 set(ULTRALIGHT_BINARY_DIR "${SDK_ROOT}/bin")
 set(ULTRALIGHT_INSPECTOR_DIR "${SDK_ROOT}/inspector")
@@ -15,6 +21,7 @@ set(ULTRALIGHT_LIBRARY_DIR "${SDK_ROOT}/bin"
 
 get_filename_component(INFO_PLIST_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Info.plist.in" REALPATH)
 get_filename_component(ENTITLEMENTS_PLIST_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Entitlements.plist" REALPATH)
+get_filename_component(APP_ICON_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake/app-icon.png" REALPATH)
 
 macro(add_console_app APP_NAME)
     include_directories("${ULTRALIGHT_INCLUDE_DIR}")
@@ -65,6 +72,7 @@ macro(add_app APP_NAME)
     endif ()
 
     add_executable(${APP_NAME} WIN32 MACOSX_BUNDLE ${ARGN})
+    ultralight_add_app_icon(${APP_NAME} ICON "${APP_ICON_PATH}")
 
     # Always link to the C++ standard library
     set_target_properties(${APP_NAME} PROPERTIES LINKER_LANGUAGE CXX)
