@@ -221,8 +221,8 @@ public:
                        : name == "dark"  ? ColorScheme::Dark
                                          : ColorScheme::Auto;
 
-    window_->SetBackdrop(BackdropMaterial::Window, { .theme = scheme });
-    menu_->SetBackdrop(BackdropMaterial::Popup, { .theme = scheme });
+    window_->SetBackdrop(BackdropMaterial::Window, { .color_scheme = scheme });
+    menu_->SetBackdrop(BackdropMaterial::Popup, { .color_scheme = scheme });
     panel_->view()->set_preferred_color_scheme(scheme);
     menu_panel_->view()->set_preferred_color_scheme(scheme);
 
