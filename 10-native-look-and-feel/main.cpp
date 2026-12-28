@@ -181,7 +181,7 @@ public:
   void ApplyPlatformChrome() {
     if (!chrome_root_)
       return;
-    Rect controls = window_->window_control_bounds();
+    Rect controls = window_->window_button_bounds();
     double width = window_->width();
     double start = 0, end = 0;
     if (!controls.IsEmpty()) {
